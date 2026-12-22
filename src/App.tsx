@@ -45,7 +45,7 @@ export default function App() {
     const d = new Date(now.getFullYear(), now.getMonth()+monthOffset+i-5, 1);
     return toMonth(d);
   }),[now.getFullYear(),now.getMonth(),monthOffset]);
-  const total = Number(amount || 0) * selected.length;
+  const total = Number(amount || 0);
 
   const chooseFile = (f?: File) => {
     setError('');
@@ -92,17 +92,28 @@ export default function App() {
     finally { setBusy(false); }
   };
 
-  const findReceipt = async (code:string) => {
+  const findReceipt = async (term:string) => {
     if (!supabase) return setLookupError('Supabase belum dikonfigurasi.');
     setLookupBusy(true); setLookupError(''); setLookupResult(null); setHistory([]);
     try {
-      const {data,error:queryError} = await supabase.from('payments').select('id,receipt_code,kavling_number,amount,receipt_file_name,receipt_drive_url,status,created_at,transfer_date,payment_months(billing_month)').eq('receipt_code',code.trim()).maybeSingle();
-      if (queryError) throw queryError;
-      if (!data) throw new Error('Nomor bukti tidak ditemukan.');
-      setLookupResult({...data,months:(data.payment_months||[]).map((x:{billing_month:string})=>x.billing_month.slice(0,7)).sort()});
-      const {data:rows,error:historyError}=await supabase.from('payments').select('id,receipt_code,kavling_number,amount,receipt_file_name,receipt_drive_url,status,created_at,transfer_date,payment_months(billing_month)').eq('kavling_number',data.kavling_number).order('transfer_date',{ascending:false}).limit(30);
-      if(historyError) throw historyError;
-      setHistory((rows||[]).map((row:any)=>({...row,months:(row.payment_months||[]).map((x:{billing_month:string})=>x.billing_month.slice(0,7)).sort()})));
+      const value=term.trim();
+      const isCode=value.toUpperCase().startsWith('INET-');
+      if (isCode) {
+        const {data,error:queryError}=await supabase.from('payments').select('id,receipt_code,kavling_number,amount,receipt_file_name,receipt_drive_url,status,created_at,transfer_date,payment_months(billing_month)').eq('receipt_code',value).maybeSingle();
+        if(queryError) throw queryError;
+        if(!data) throw new Error('Kode receipt tidak ditemukan.');
+        const item={...data,months:(data.payment_months||[]).map((x:{billing_month:string})=>x.billing_month.slice(0,7)).sort()};
+        setLookupResult(item);
+        const {data:rows,error:historyError}=await supabase.from('payments').select('id,receipt_code,kavling_number,amount,receipt_file_name,receipt_drive_url,status,created_at,transfer_date,payment_months(billing_month)').eq('kavling_number',data.kavling_number).order('transfer_date',{ascending:false}).limit(30);
+        if(historyError) throw historyError;
+        setHistory((rows||[]).map((row:any)=>({...row,months:(row.payment_months||[]).map((x:{billing_month:string})=>x.billing_month.slice(0,7)).sort()})));
+      } else {
+        const {data:rows,error:historyError}=await supabase.from('payments').select('id,receipt_code,kavling_number,amount,receipt_file_name,receipt_drive_url,status,created_at,transfer_date,payment_months(billing_month)').eq('kavling_number',value).order('transfer_date',{ascending:false}).limit(30);
+        if(historyError) throw historyError;
+        if(!rows?.length) throw new Error('Belum ada riwayat pembayaran untuk nomor kavling tersebut.');
+        const mapped=rows.map((row:any)=>({...row,months:(row.payment_months||[]).map((x:{billing_month:string})=>x.billing_month.slice(0,7)).sort()}));
+        setHistory(mapped); setLookupResult(mapped[0]);
+      }
     } catch(e) { setLookupError(safeError(e)); }
     finally { setLookupBusy(false); }
   };
@@ -123,7 +134,7 @@ export default function App() {
           <div className="field-group"><label htmlFor="transferDate">Tanggal transfer <b>*</b></label><input id="transferDate" type="date" value={transferDate} onChange={e=>setTransferDate(e.target.value)} max={new Date().toISOString().slice(0,10)} required/></div>
           <div className="field-group"><div className="label-row"><label>Bulan yang dibayar <b>*</b></label><button type="button" className="month-nav" onClick={()=>setMonthOffset(x=>x+12)}>Tahun berikutnya <ArrowRight size={13}/></button></div><div className="month-grid">{monthChoices.map(m=><button type="button" key={m} className={selected.includes(m)?'month-tile selected':'month-tile'} onClick={()=>toggleMonth(m)}><span>{monthLabel(m).split(' ')[0].slice(0,3)}</span><strong>{monthLabel(m).split(' ')[1]}</strong>{selected.includes(m)&&<CheckCircle2 size={14} className="month-check"/>}</button>)}</div><div className="selected-count"><CalendarDays size={14}/>{selected.length ? selected.length+' bulan dipilih' : 'Belum ada bulan dipilih'}<button type="button" onClick={()=>setSelected([toMonth(now)])}>Pilih bulan ini</button></div></div>
           <div className="field-row"><div className="field-group"><label htmlFor="amount">Jumlah pembayaran (Rp) <b>*</b></label><div className="input-wrap"><span className="input-prefix">Rp</span><input id="amount" inputMode="numeric" value={amount} onChange={e=>setAmount(e.target.value.replace(/[^0-9]/g,''))} required/></div></div><div className="field-group"><label htmlFor="payer">Nama pembayar</label><input id="payer" value={payer} onChange={e=>setPayer(e.target.value)} placeholder="Nama (opsional)"/></div></div>
-          <div className="total-box"><div><span>Total pembayaran</span><small>{selected.length} bulan terpilih · nominal yang diinput</small></div><strong>{currency(total)}</strong></div>
+          <div className="total-box"><div><span>Total pembayaran</span><small>Nominal total sesuai nota transfer</small></div><strong>{currency(total)}</strong></div>
           <div className="field-group"><div className="label-row"><label>Bukti transfer <b>*</b></label><span className="file-limit">MAX 5 MB</span></div><div className={'upload-zone '+(drag?'dragging':'')+(file?' has-file':'')} onDragOver={e=>{e.preventDefault();setDrag(true);}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);chooseFile(e.dataTransfer.files[0]);}} onClick={()=>fileRef.current?.click()} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fileRef.current?.click();}}}><input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>chooseFile(e.target.files?.[0])}/>{file?<><div className="file-icon"><FileImage size={22}/></div><div className="file-info"><strong>{file.name}</strong><span>{(file.size/1024/1024).toFixed(2)} MB · Siap diunggah</span></div><button type="button" className="remove-file" onClick={e=>{e.stopPropagation();setFile(null);}}><X size={16}/></button></>:<><div className="upload-icon"><UploadCloud size={24}/></div><strong>Tarik file ke sini atau <span>pilih file</span></strong><small>JPG, PNG, WEBP atau PDF</small></>}</div></div>
           {error&&<div className="form-alert"><AlertCircle size={17}/>{error}</div>}
           {configMissing&&<div className="config-alert"><AlertCircle size={17}/> Aplikasi belum terhubung ke Supabase dan Google Drive. Lengkapi environment variables sebelum menerima pembayaran.</div>}
