@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import QRCode from 'qrcode';
-import { Wifi, ShieldCheck, UploadCloud, CalendarDays, CheckCircle2, Clock3, AlertCircle, ArrowRight, FileImage, X, Copy, Download, ReceiptText, Search, ChevronDown, LoaderCircle } from 'lucide-react';
+import { Wifi, ShieldCheck, UploadCloud, CalendarDays, CheckCircle2, Clock3, AlertCircle, ArrowRight, FileImage, X, Copy, Download, ReceiptText, Search, LoaderCircle } from 'lucide-react';
 
 type PayStatus = 'pending' | 'verified' | 'rejected';
 type Receipt = { id: string; receipt_code: string; kavling_number: string; amount: number; receipt_file_name: string; receipt_drive_url: string; status: PayStatus; created_at: string; transfer_date: string; months: string[] };
