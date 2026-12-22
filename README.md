@@ -3,7 +3,8 @@
 Portal mandiri pembayaran iuran internet bulanan berbasis React + TypeScript + Supabase. Bukti transfer diunggah ke Google Drive melalui Google Apps Script, lalu metadata transaksi disimpan di Supabase. Sistem menghasilkan QR receipt untuk setiap pengajuan.
 
 ## Fitur
-- Input nomor kavling dan satu atau beberapa bulan pembayaran.
+- Input nomor kavling, tanggal transfer, bulan/tahun pembayaran, dan jumlah total sesuai nota.
+- Pencarian riwayat pembayaran berdasarkan nomor kavling atau kode receipt.
 - Unggah bukti transfer (JPG, PNG, WEBP, PDF; maksimal 5 MB).
 - Upload file ke Google Drive dengan struktur folder otomatis `Iuran NET / YYYY-MM /`.
 - Simpan data transaksi ke Supabase dan hasilkan QR code berisi ID transaksi.
@@ -21,7 +22,7 @@ Isi variabel Supabase dan URL Google Apps Script di `.env.local`.
 
 ## 2. Supabase
 
-Buka SQL Editor dan jalankan `supabase/schema.sql`. Pastikan tabel `payments` dan `payment_months` terbentuk. Aktifkan RLS. Kebijakan publik hanya mengizinkan INSERT dan SELECT untuk kebutuhan microsite; data sensitif dibatasi lewat kolom yang dipaparkan aplikasi. Untuk produksi, sebaiknya tambah verifikasi CAPTCHA/rate-limit atau pindahkan proses create ke Edge Function agar nomor kavling dan unggahan tidak bisa dispam.
+Buka SQL Editor dan jalankan `supabase/schema.sql`. Jika tabel `payments` sudah dibuat dari versi sebelumnya, jalankan juga `supabase/migrations/20261222_add_transfer_date.sql`. Pastikan tabel `payments` dan `payment_months` terbentuk. Aktifkan RLS. Kebijakan publik hanya mengizinkan INSERT dan SELECT untuk kebutuhan microsite; data sensitif dibatasi lewat kolom yang dipaparkan aplikasi. Untuk produksi, sebaiknya tambah verifikasi CAPTCHA/rate-limit atau pindahkan proses create ke Edge Function agar nomor kavling dan unggahan tidak bisa dispam.
 
 ## 3. Google Drive upload
 
@@ -48,4 +49,4 @@ Build: `npm run build`. Deploy folder `dist` ke Vercel, Netlify, atau GitHub Pag
 
 ## Alur pembayaran
 
-Penghuni memilih kavling, bulan yang dibayar, nominal, dan mengunggah nota. Setelah data tercatat, aplikasi memberi QR dengan ID unik. Admin perlu memeriksa kecocokan mutasi rekening sebelum mengubah status menjadi **Terverifikasi**. Upload nota saja tidak membuktikan dana masuk.
+Penghuni melakukan transfer sendiri melalui bank/e-wallet/kanal lain, lalu memilih kavling, tanggal transfer, bulan/tahun pembayaran, memasukkan nominal total sesuai nota, dan mengunggah nota. Setelah data tercatat, aplikasi memberi QR dengan ID unik. Admin perlu memeriksa kecocokan mutasi rekening sebelum mengubah status menjadi **Terverifikasi**. Upload nota saja tidak membuktikan dana masuk.
