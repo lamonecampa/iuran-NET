@@ -6,6 +6,7 @@ create table if not exists public.payments (
   receipt_code text not null unique,
   kavling_number text not null check (length(trim(kavling_number)) between 1 and 20),
   amount numeric(12,2) not null check (amount > 0),
+  transfer_date date not null default current_date,
   payer_name text,
   receipt_file_name text not null,
   receipt_drive_url text not null,
